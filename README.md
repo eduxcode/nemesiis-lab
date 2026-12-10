@@ -387,7 +387,6 @@ requisições para `aspnet_webadmin`. Preserve os logs antes de aplicar o patch.
 | `setup_windows.ps1` | Prepara IIS/ASP.NET, firewall, cria o carrier do lab e checa o patch. |
 | `demo.sh` | Demo guiada: executa `--check` e `--cmd` em sequência, com pausas. |
 | `README.md` | Este guia (pesquisa, lab e uso do PoC). |
-| `poc_dinosn.py`, `poc_rce.py` | PoCs públicos originais, mantidos para referência. |
 
 ---
 
