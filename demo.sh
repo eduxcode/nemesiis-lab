@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NemesIIS / CVE-2026-142748 - sequencia de demo para gravar video.
+# NemesIIS / CVE-2026-142748 - demo guiada do PoC (check -> exec).
 # Mesmo visual do nginx2root-lab (github.com/eduxcode/nginx2root-lab):
 # banner com gradiente, etapas [01] e regua fina.
 # Uso:
