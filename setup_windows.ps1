@@ -1,21 +1,21 @@
 <#
 .SYNOPSIS
-    Prepara um Windows 11 (ou Server) como alvo do lab NemesIIS / CVE-2026-142748.
+    Prepares a Windows 11 (or Server) machine as the NemesIIS / CVE-2026-142748 lab target.
 
 .DESCRIPTION
-    - Instala IIS + ASP.NET Framework 4.x (recursos necessarios)
-    - Sobe o Default Web Site e libera a porta 80 no firewall
-    - Cria o carrier .aspx do lab em C:\poc\carrier.aspx
-    - Mostra o IP da VM
-    - Enumera o diretorio WinSxS real (aspnet_webadmin)
-    - Mostra a versao de System.Web.dll e diz se o patch de 2026-12-08 esta instalado
-    - Mostra os comandos exatos para rodar o PoC
+    - Installs IIS + ASP.NET Framework 4.x (required features)
+    - Brings up the Default Web Site and opens port 80 in the firewall
+    - Creates the lab .aspx carrier at C:\poc\carrier.aspx
+    - Shows the VM IP
+    - Enumerates the real WinSxS directory (aspnet_webadmin)
+    - Shows the System.Web.dll version and whether the 2026-12-08 patch is installed
+    - Shows the exact commands to run the PoC
 
-    Execute em um PowerShell ABERTO COMO ADMINISTRADOR, dentro da VM Windows.
-    Use somente em ambiente de laboratorio isolado.
+    Run in a PowerShell OPENED AS ADMINISTRATOR, inside the Windows VM.
+    Use only in an isolated lab environment.
 
 .NOTES
-    CVE-2026-142748 / NemesIIS. Patch: atualizacoes .NET Framework de 2026-12-08.
+    CVE-2026-142748 / NemesIIS. Patch: .NET Framework updates from 2026-12-08.
 #>
 
 #Requires -RunAsAdministrator
@@ -29,15 +29,15 @@ function Write-Bad($text)  { Write-Host "[-] $text" -ForegroundColor Red }
 
 Write-Host @"
 ============================================================
- NemesIIS / CVE-2026-142748 - setup do alvo Windows
- Laboratorio autorizado. Nao exponha esta VM na Internet.
+ NemesIIS / CVE-2026-142748 - Windows target setup
+ Authorized lab. Do not expose this VM to the Internet.
 ============================================================
 "@ -ForegroundColor Magenta
 
 # ---------------------------------------------------------------------------
-# 1. Instalar IIS + ASP.NET Framework 4.x
+# 1. Install IIS + ASP.NET Framework 4.x
 # ---------------------------------------------------------------------------
-Write-Step "Instalando IIS + ASP.NET 4.x"
+Write-Step "Installing IIS + ASP.NET 4.x"
 
 $productType = (Get-CimInstance Win32_OperatingSystem).ProductType  # 1 = client, >1 = server
 
@@ -64,7 +64,7 @@ if ($productType -eq 1) {
     foreach ($f in $features) {
         $state = (Get-WindowsOptionalFeature -Online -FeatureName $f -ErrorAction SilentlyContinue).State
         if ($state -ne "Enabled") {
-            Write-Host "    habilitando $f ..."
+            Write-Host "    enabling $f ..."
             Enable-WindowsOptionalFeature -Online -FeatureName $f -All -NoRestart | Out-Null
         }
     }
@@ -86,19 +86,19 @@ if ($productType -eq 1) {
     )
     Install-WindowsFeature -Name $features -IncludeManagementTools | Out-Null
 }
-Write-Ok "Recursos de IIS/ASP.NET instalados (pode ser necessario reiniciar no fim)."
+Write-Ok "IIS/ASP.NET features installed (a reboot may be needed at the end)."
 
 # ---------------------------------------------------------------------------
-# 2. Servico, site e firewall
+# 2. Service, site and firewall
 # ---------------------------------------------------------------------------
-Write-Step "Subindo W3SVC e Default Web Site"
+Write-Step "Bringing up W3SVC and Default Web Site"
 try {
     Set-Service -Name W3SVC -StartupType Automatic -ErrorAction Stop
     Start-Service -Name W3SVC -ErrorAction Stop
-    Write-Ok "Servico W3SVC iniciado"
+    Write-Ok "W3SVC service started"
 } catch {
-    Write-Warn "Nao consegui iniciar o W3SVC agora: $($_.Exception.Message)"
-    Write-Warn "Se o Windows pediu reinicio, reinicie e rode o script de novo."
+    Write-Warn "Could not start W3SVC now: $($_.Exception.Message)"
+    Write-Warn "If Windows asked for a reboot, reboot and run the script again."
 }
 
 Import-Module WebAdministration -ErrorAction SilentlyContinue
@@ -108,11 +108,11 @@ try {
     if ($site.State -ne "Started") { Start-Website -Name "Default Web Site" }
     Write-Ok "Default Web Site: $((Get-Website -Name 'Default Web Site').State)"
 } catch {
-    Write-Warn "Nao consegui consultar o site pelo modulo WebAdministration: $($_.Exception.Message)"
+    Write-Warn "Could not query the site via the WebAdministration module: $($_.Exception.Message)"
     $appcmd = Join-Path $env:WINDIR "system32\inetsrv\appcmd.exe"
     if (Test-Path $appcmd) {
         & $appcmd start site "Default Web Site" | Out-Null
-        Write-Ok "Tentei iniciar o site via appcmd."
+        Write-Ok "Tried to start the site via appcmd."
     }
 }
 
@@ -120,31 +120,31 @@ $ruleName = "NemesIIS Lab - HTTP 80"
 if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)) {
     New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Protocol TCP `
         -LocalPort 80 -Action Allow -Profile Any | Out-Null
-    Write-Ok "Regra de firewall criada: TCP 80"
+    Write-Ok "Firewall rule created: TCP 80"
 } else {
-    Write-Ok "Regra de firewall TCP 80 ja existe"
+    Write-Ok "Firewall rule TCP 80 already exists"
 }
 
 # ---------------------------------------------------------------------------
 # 3. Teste local
 # ---------------------------------------------------------------------------
-Write-Step "Teste local do site"
+Write-Step "Local site test"
 try {
     $r = Invoke-WebRequest -Uri "http://localhost/" -UseBasicParsing -TimeoutSec 10
-    Write-Ok "http://localhost/ respondeu HTTP $($r.StatusCode)"
+    Write-Ok "http://localhost/ answered HTTP $($r.StatusCode)"
 } catch {
-    Write-Warn "http://localhost/ falhou: $($_.Exception.Message)"
+    Write-Warn "http://localhost/ failed: $($_.Exception.Message)"
 }
 
 # ---------------------------------------------------------------------------
 # 3.1 Carrier .aspx do lab (C:\poc\carrier.aspx)
 # ---------------------------------------------------------------------------
-Write-Step "Criando carrier .aspx do lab (C:\poc\carrier.aspx)"
-# No Windows 11 25H2 o default.aspx do WinSxS e um arquivo de texto que depende
-# de master pages e recursos globais, entao ele nao compila sozinho. Um .aspx
-# minimo fora do webroot reproduz o ponto central da CVE: o ASP.NET compila um
-# arquivo alcancado pelo traversal com "..." e usa o caminho injetado no
-# #ExternalSource.
+Write-Step "Creating the lab .aspx carrier (C:\poc\carrier.aspx)"
+# On Windows 11 25H2 the WinSxS default.aspx is a text file that depends on
+# master pages and global resources, so it does not compile on its own. A
+# minimal .aspx outside the webroot reproduces the core of the CVE: ASP.NET
+# compiles a file reached by the "..." traversal and uses the path injected
+# into #ExternalSource.
 $carrierDir = Join-Path $env:SystemDrive "poc"
 New-Item -ItemType Directory -Path $carrierDir -Force | Out-Null
 $carrier = Join-Path $carrierDir "carrier.aspx"
@@ -154,61 +154,62 @@ $carrierText = @(
     '<html><body>NemesIIS carrier</body></html>'
 ) -join "`r`n"
 Set-Content -Path $carrier -Value $carrierText -Encoding ASCII
-Write-Ok "Carrier criado: $carrier"
+Write-Ok "Carrier created: $carrier"
 Get-Content $carrier | ForEach-Object { Write-Host "      $_" }
 
 # ---------------------------------------------------------------------------
-# 3.2 Configuracao que precisa estar no padrao (vulneravel)
+# 3.2 Configuration that must stay at the default (vulnerable)
 # ---------------------------------------------------------------------------
-Write-Step "Configuracao do site padrao"
+Write-Step "Default site configuration"
 $rootConfig = Join-Path $env:SystemDrive "inetpub\wwwroot\web.config"
 if (Test-Path $rootConfig) {
-    Write-Warn "Existe $rootConfig; o site padrao normalmente nao tem esse arquivo."
+    Write-Warn "$rootConfig exists; the default site usually has no such file."
     $content = Get-Content $rootConfig -Raw
     if ($content -match 'targetFramework\s*=\s*"([^"]+)"') {
         $tf = $Matches[1]
         if ([version]$tf -ge [version]"4.6.2") {
-            Write-Bad "targetFramework=$tf desliga o path handling legado -> alvo NAO vulneravel."
+            Write-Bad "targetFramework=$tf turns off legacy path handling -> target NOT vulnerable."
         } else {
-            Write-Ok "targetFramework=$tf (< 4.6.2) -> path handling legado ativo."
+            Write-Ok "targetFramework=$tf (< 4.6.2) -> legacy path handling active."
         }
     }
     if ($content -match 'defaultLanguage\s*=\s*"c#"') {
-        Write-Bad "defaultLanguage=c#: o carrier WinSxS seria compilado como C# -> o PoC VB nao roda."
+        Write-Bad "defaultLanguage=c#: the WinSxS carrier would compile as C# -> the VB PoC will not run."
     }
 } else {
-    Write-Ok "Sem C:\inetpub\wwwroot\web.config -> configuracao padrao (path handling legado)."
+    Write-Ok "No C:\inetpub\wwwroot\web.config -> default configuration (legacy path handling)."
 }
 
 # ---------------------------------------------------------------------------
 # 4. IP da VM (use este IP no Kali)
 # ---------------------------------------------------------------------------
-Write-Step "IP desta VM"
+Write-Step "This VM IP"
 $ips = Get-NetIPAddress -AddressFamily IPv4 |
     Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" } |
     Sort-Object InterfaceAlias
 $ips | Format-Table InterfaceAlias, IPAddress -AutoSize
-Write-Host "    No Kali, teste com:  curl -I http://<IP-da-VM>/" -ForegroundColor Yellow
+Write-Host "    On Kali, test with:  curl -I http://<VM-IP>/" -ForegroundColor Yellow
 
 # ---------------------------------------------------------------------------
-# 5. WinSxS: variante stock do writeup (--stock)
+# 5. WinSxS: stock writeup variant (--stock)
 # ---------------------------------------------------------------------------
-Write-Step "Enumerando WinSxS (aspnet_webadmin)"
+Write-Step "Enumerating WinSxS (aspnet_webadmin)"
 $winsxsRoot = Join-Path $env:WINDIR "WinSxS"
 $allDirs = Get-ChildItem -Path $winsxsRoot -Directory -Filter "*aspnet_webadmin*" -ErrorAction SilentlyContinue
 
-# So os diretorios BASE (amd64/x86/arm64_netfx4-aspnet_webadmin_b03f5...) contem
-# o default.aspx. Os outros (appcfg_res, code, help, images...) sao subcomponentes.
+# Only the BASE directories (amd64/x86/arm64_netfx4-aspnet_webadmin_b03f5...)
+# contain default.aspx. The others (appcfg_res, code, help, images...) are
+# subcomponents.
 $baseDirs = $allDirs | Where-Object {
     $_.Name -match '^(amd64|x86|arm64)_netfx4-aspnet_webadmin_b03f5f7f11d50a3a_' -and
     (Test-Path (Join-Path $_.FullName "default.aspx"))
 }
 
 if (-not $baseDirs) {
-    Write-Bad "Nenhum diretorio BASE *aspnet_webadmin* com default.aspx encontrado."
-    Write-Host "    Instale o recurso ASP.NET 4.x e confirme que o .NET Framework 4.8/4.8.1 esta presente."
+    Write-Bad "No BASE *aspnet_webadmin* directory with default.aspx found."
+    Write-Host "    Install the ASP.NET 4.x feature and confirm .NET Framework 4.8/4.8.1 is present."
 } else {
-    Write-Ok "Encontrados $($baseDirs.Count) diretorio(s) base com default.aspx:"
+    Write-Ok "Found $($baseDirs.Count) base directory(ies) with default.aspx:"
     $baseDirs.Name | ForEach-Object { Write-Host "    $_" }
 
     $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
@@ -223,17 +224,17 @@ if (-not $baseDirs) {
     }
 
     $vmIp = ($ips | Select-Object -First 1).IPAddress
-    if (-not $vmIp) { $vmIp = "<IP-da-VM>" }
-    Write-Host "`n    Use no Kali:" -ForegroundColor Yellow
+    if (-not $vmIp) { $vmIp = "<VM-IP>" }
+    Write-Host "`n    Use on Kali:" -ForegroundColor Yellow
     Write-Host "    python3 nemesiis.py --target http://$vmIp --check" -ForegroundColor Yellow
     Write-Host "    python3 nemesiis.py --target http://$vmIp --cmd whoami" -ForegroundColor Yellow
-    Write-Host "    (variante stock: --stock --winsxs $($preferred.Name))" -ForegroundColor DarkGray
+    Write-Host "    (stock variant: --stock --winsxs $($preferred.Name))" -ForegroundColor DarkGray
 }
 
 # ---------------------------------------------------------------------------
-# 6. Versao de System.Web.dll x patch de 2026-12-08
+# 6. System.Web.dll version vs the 2026-12-08 patch
 # ---------------------------------------------------------------------------
-Write-Step "Versao do .NET Framework / System.Web.dll"
+Write-Step ".NET Framework / System.Web.dll version"
 $dllPaths = @(
     (Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\System.Web.dll"),
     (Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\System.Web.dll")
@@ -249,29 +250,29 @@ foreach ($p in $dllPaths) {
 
 if ($foundVersion) {
     try {
-        # FileVersion pode vir como "4.8.9344.0 built by: NET481REL1LAST_25H2_B"
+        # FileVersion may come as "4.8.9344.0 built by: NET481REL1LAST_25H2_B"
         $cleanVersion = ($foundVersion -split '\s+')[0]
         $v = [version]$cleanVersion
-        # Builds corrigidas: 4.8.1 -> 4.8.9366.0 | 4.8 -> 4.8.4813.0 | 4.7 -> 4.7.4152.0
+        # Fixed builds: 4.8.1 -> 4.8.9366.0 | 4.8 -> 4.8.4813.0 | 4.7 -> 4.7.4152.0
         if ($v.Major -eq 4 -and $v.Minor -eq 8 -and $v.Build -ge 9000) { $fixed = [version]"4.8.9366.0"; $line = "4.8.1" }
         elseif ($v.Major -eq 4 -and $v.Minor -eq 8)             { $fixed = [version]"4.8.4813.0"; $line = "4.8" }
         elseif ($v.Major -eq 4 -and $v.Minor -eq 7)             { $fixed = [version]"4.7.4152.0"; $line = "4.7" }
-        else                                                    { $fixed = $null; $line = "desconhecida" }
+        else                                                    { $fixed = $null; $line = "unknown" }
 
         if ($fixed) {
             if ($v -ge $fixed) {
-                Write-Bad "System.Web.dll $cleanVersion >= $fixed ($line): patch de 2026-12-08 INSTALADO."
-                Write-Host "    Use um snapshot anterior ao patch para reproduzir o estado vulneravel." -ForegroundColor Yellow
+                Write-Bad "System.Web.dll $cleanVersion >= $fixed ($line): 2026-12-08 patch INSTALLED."
+                Write-Host "    Use a pre-patch snapshot to reproduce the vulnerable state." -ForegroundColor Yellow
             } else {
-                Write-Ok "System.Web.dll $cleanVersion < $fixed ($line): ANTES do patch -> alvo vulneravel."
+                Write-Ok "System.Web.dll $cleanVersion < $fixed ($line): BEFORE the patch -> target vulnerable."
             }
         }
     } catch {
-        Write-Warn "Nao consegui comparar a versao '$foundVersion'."
+        Write-Warn "Could not compare the version '$foundVersion'."
     }
 }
 
-Write-Step "Atualizacoes recentes (confira se a de dezembro/2026 entrou)"
+Write-Step "Recent updates (check that the December 2026 one is present)"
 Get-HotFix | ForEach-Object {
     $installed = $null
     try { $installed = [datetime]$_.InstalledOn } catch { }
@@ -283,5 +284,5 @@ Get-HotFix | ForEach-Object {
 } | Sort-Object InstalledOn -Descending | Select-Object -First 6 |
     Format-Table -AutoSize
 
-Write-Host "`nSetup concluido." -ForegroundColor Magenta
-Write-Host "Se o Windows pedir reinicio, reinicie e rode este script de novo para ver o resumo." -ForegroundColor Magenta
+Write-Host "`nSetup complete." -ForegroundColor Magenta
+Write-Host "If Windows asks for a reboot, reboot and run this script again to see the summary." -ForegroundColor Magenta
