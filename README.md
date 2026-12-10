@@ -1,5 +1,21 @@
 # NemesIIS (CVE-2026-142748) — kit de laboratório e vídeo
 
+> Lab reprodutível e PoC para o **RCE pré-autenticação** do IIS + ASP.NET
+> Framework (CVE-2026-142748): um único `GET` encadeia traversal legado,
+> confusão path/query e injeção no compilador VB.NET. Só para lab isolado.
+
+<div align="center">
+
+[![CVE-2026-142748](https://img.shields.io/badge/CVE-2026--142748-red)](https://nvd.nist.gov/vuln/detail/CVE-2026-142748)
+![Impacto](https://img.shields.io/badge/impacto-pre--auth%20RCE-critical)
+![Plataforma](https://img.shields.io/badge/alvo-IIS%20%2B%20ASP.NET%20Framework-5C2D91)
+![Python](https://img.shields.io/badge/python-3.x-3776AB?logo=python&logoColor=white)
+![CWE](https://img.shields.io/badge/CWE--22%20%7C%20CWE--94-path%20traversal%20%2B%20code%20injection-orange)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![Escopo](https://img.shields.io/badge/escopo-lab%20only-yellow)
+
+</div>
+
 PoC e roteiro para reproduzir, em um lab isolado, o RCE pré-autenticação do
 IIS + ASP.NET Framework corrigido pela Microsoft em **08/12/2026**.
 
