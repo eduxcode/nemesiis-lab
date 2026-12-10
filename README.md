@@ -1,4 +1,4 @@
-# NemesIIS (CVE-2026-142748) — kit de laboratório
+# NemesIIS (CVE-2026-142748)
 
 > Lab reprodutível e PoC para o **RCE pré-autenticação** do IIS + ASP.NET
 > Framework (CVE-2026-142748): um único `GET` encadeia traversal legado,
